@@ -1,0 +1,36 @@
+# Vivado: archivos generados
+.Xil/
+*.cache/
+*.hw/
+*.runs/
+*.sim/
+*.ip_user_files/
+*.sdk/
+*.jou
+*.log
+*.str
+*.backup.*
+usage_statistics_webtalk.*
+
+# ModelSim
+work/
+transcript
+vsim.wlf
+*.wlf
+*.cr.mti
+*.vstf
+
+# LaTeX
+*.aux
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# Varios
+*.rar
+*.zip
+~$*
+Thumbs.db
+.DS_Store
