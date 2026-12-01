@@ -12,6 +12,10 @@
 *.backup.*
 usage_statistics_webtalk.*
 
+# Vivado: proyectos temporales del IP
+ip_repo/managed_ip_project/
+ip_repo/ip_repo/edit_*
+
 # ModelSim
 work/
 transcript
