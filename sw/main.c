@@ -3,6 +3,8 @@
 #include "xil_printf.h"
 #include "xil_io.h"
 #include "sleep.h"
+#include <stdio.h>
+#include <string.h>
 
 #define BASE_ADDR XPAR_PPM_IP_0_S_AXI_BASEADDR
 #define REG_DATO 0x00
@@ -32,6 +34,10 @@ int main()
 	char c;
 	char line[64];
 
+	char comando[16];
+	int numero;
+	int leidos;
+
 	//MENSAJE DE INICIO
 
 	xil_printf("-- MODULADOR PPM CON FIFO DE 16 BYTES --\r\n");
@@ -51,6 +57,7 @@ int main()
 
 	while(1)
 	{
+		xil_printf("\r\nEsperando linea...\r\n");
 		buffer_size = 0;
 
 		while (1)
@@ -60,38 +67,109 @@ int main()
 			{
 				break;
 			}
+			else if(c == '\b' || c == 127) // Backspace: descarto el ultimo caracter
+			{
+				if(buffer_size > 0)
+				{
+					buffer_size--;
+					xil_printf("\b \b"); // lo borro tambien en la terminal
+				}
+			}
 			else if (buffer_size < 63)
 			{
 				xil_printf("%c", c);
 				line[buffer_size] = c;
 				buffer_size++;
-
 			}
 
 		}
 		line[buffer_size] = '\0';
 		xil_printf("\r\nRecibido: %s\r\n", line);
 
-		//cargo el mensaje en la FIFO
-		for(i = 0; i < buffer_size; i++)
+		if( line[0] == '/')
 		{
-			readRegister = PPM_IP_mReadReg(BASE_ADDR, REG_ESTADO); // leo el registro de estado
-
-			if(readRegister & FULL_FIFO_MASK) // si esta llena, aviso una sola vez
+			leidos = sscanf(line, "/%15s %d", comando, &numero);
+			if(leidos == 1 && strcmp(comando,"info") == 0) // comando sin numero
 			{
-				xil_printf("FIFO llena, esperando lugar (byte %d)\r\n", i);
+				xil_printf("\r\nslot: %d\r\n", PPM_IP_mReadReg(BASE_ADDR, REG_CFG_SLOT));
+				xil_printf("nslots: %d\r\n", PPM_IP_mReadReg(BASE_ADDR, REG_CFG_NSLOTS));
+				xil_printf("wsync: %d\r\n", PPM_IP_mReadReg(BASE_ADDR, REG_CFG_WSYNC));
 			}
-
-			while(readRegister & FULL_FIFO_MASK) // mientras esta llena, espero
+			else if(leidos == 2)
 			{
-				usleep(1000);
-				readRegister = PPM_IP_mReadReg(BASE_ADDR, REG_ESTADO); // vuelvo a leer el estado
-			}
 
-			PPM_IP_mWriteReg(BASE_ADDR, REG_DATO, line[i]);
+				if(strcmp(comando,"slot") == 0)
+				{
+					if(numero > 0 && numero <= 65535)
+					{
+						PPM_IP_mWriteReg(BASE_ADDR, REG_CFG_SLOT, numero);
+						xil_printf("\r\nValor actualizado\r\n");
+					}
+					else
+					{
+						xil_printf("\r\nValor invalido\r\n");
+					}
+				}
+				else if(strcmp(comando,"nslots") == 0)
+				{
+					if(numero > 0 && numero <= 256)
+					{
+						PPM_IP_mWriteReg(BASE_ADDR, REG_CFG_NSLOTS, numero);
+						xil_printf("\r\nValor actualizado\r\n");
+					}
+					else
+					{
+						xil_printf("\r\nValor invalido\r\n");
+					}
+
+				}
+				else if(strcmp(comando,"wsync") == 0)
+				{
+					if(numero > 0 && numero <= 65535)
+					{
+						PPM_IP_mWriteReg(BASE_ADDR, REG_CFG_WSYNC, numero);
+						xil_printf("\r\nValor actualizado\r\n");
+					}
+					else
+					{
+						xil_printf("\r\nValor invalido\r\n");
+					}
+
+				}
+				else
+				{
+					xil_printf("\r\nComando desconocido\r\n");
+				}
+			}
+			else
+			{
+				xil_printf("\r\nComando invalido\r\n");
+			}
 		}
+		else
+		{
+			//cargo el mensaje en la FIFO
+			for(i = 0; i < buffer_size; i++)
+			{
+				readRegister = PPM_IP_mReadReg(BASE_ADDR, REG_ESTADO); // leo el registro de estado
+
+				if(readRegister & FULL_FIFO_MASK) // si esta llena, aviso una sola vez
+				{
+					xil_printf("FIFO llena, esperando lugar (byte %d)\r\n", i);
+				}
+
+				while(readRegister & FULL_FIFO_MASK) // mientras esta llena, espero
+				{
+					usleep(1000);
+					readRegister = PPM_IP_mReadReg(BASE_ADDR, REG_ESTADO); // vuelvo a leer el estado
+				}
+
+				PPM_IP_mWriteReg(BASE_ADDR, REG_DATO, line[i]);
+			}
 
 			xil_printf("Mensaje cargado\r\n");
+		}
+
 
 
 
