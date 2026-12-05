@@ -28,7 +28,9 @@ int main()
 	//declaracion de variables
 
 	uint32_t readRegister;
-	uint32_t i;
+	uint32_t buffer_size,i;
+	char c;
+	char line[64];
 
 	//MENSAJE DE INICIO
 
@@ -45,27 +47,55 @@ int main()
 	//habilito el modulador antes de cargar, para que vaya vaciando la FIFO
 	PPM_IP_mWriteReg(BASE_ADDR, REG_CONTROL, 0x0001);
 
-	//cargo el mensaje en la FIFO
-	for(i = 0; i < sizeof(mensaje) - 1; i++)
+
+
+	while(1)
 	{
-		readRegister = PPM_IP_mReadReg(BASE_ADDR, REG_ESTADO); // leo el registro de estado
+		buffer_size = 0;
 
-		if(readRegister & FULL_FIFO_MASK) // si esta llena, aviso una sola vez
+		while (1)
 		{
-			xil_printf("FIFO llena, esperando lugar (byte %d)\r\n", i);
+			c = inbyte();
+			if(c == '\n' || c == '\r')
+			{
+				break;
+			}
+			else if (buffer_size < 63)
+			{
+				xil_printf("%c", c);
+				line[buffer_size] = c;
+				buffer_size++;
+
+			}
+
+		}
+		line[buffer_size] = '\0';
+		xil_printf("\r\nRecibido: %s\r\n", line);
+
+		//cargo el mensaje en la FIFO
+		for(i = 0; i < buffer_size; i++)
+		{
+			readRegister = PPM_IP_mReadReg(BASE_ADDR, REG_ESTADO); // leo el registro de estado
+
+			if(readRegister & FULL_FIFO_MASK) // si esta llena, aviso una sola vez
+			{
+				xil_printf("FIFO llena, esperando lugar (byte %d)\r\n", i);
+			}
+
+			while(readRegister & FULL_FIFO_MASK) // mientras esta llena, espero
+			{
+				usleep(1000);
+				readRegister = PPM_IP_mReadReg(BASE_ADDR, REG_ESTADO); // vuelvo a leer el estado
+			}
+
+			PPM_IP_mWriteReg(BASE_ADDR, REG_DATO, line[i]);
 		}
 
-		while(readRegister & FULL_FIFO_MASK) // mientras esta llena, espero
-		{
-			usleep(1000);
-			readRegister = PPM_IP_mReadReg(BASE_ADDR, REG_ESTADO); // vuelvo a leer el estado
-		}
+			xil_printf("Mensaje cargado\r\n");
 
-		PPM_IP_mWriteReg(BASE_ADDR, REG_DATO, mensaje[i]);
-	}
 
-		xil_printf("Mensaje cargado\r\n");
 
+	};
 	while(1)
 	{
 
